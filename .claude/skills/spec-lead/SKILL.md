@@ -42,8 +42,8 @@ há o que perguntar, e a aprovação do plano.
    o que não atrapalha não existe — não vira passo, nota nem linha de relatório. Só **risco**
    sobe ao relatório.
 5. **Plano só é apagado quando acaba:** todo checkbox `[x]`, a revisão final aprovada e a suíte,
-   o build e o lint **inteiros** verdes, sem teste pulado. Faltou → o plano fica e **você
-   continua**.
+   o build e o lint **inteiros** verdes, sem teste pulado fora do `pulos_manuais`. Faltou → o
+   plano fica e **você continua**.
 6. **Nunca commite.** Só `git add`. O commit é do usuário (`/spec-semantic-commit`).
 7. **Terminal enxuto.** Uma linha de log por evento, nada de diff ou código no chat. O relatório
    final sai do [template](relatorio.md), sem linha livre.
@@ -210,10 +210,13 @@ Mudança pequena e clara não paga o custo de passar o bastão: você faz o trab
    - **"Pronto quando" é contrato:** o valor, o status, a mensagem literal, o comando verde —
      nunca "funciona" ou "testado". Cada item de teste leva o comando que roda **só ele** — é com
      ele que o executor itera; o item de fechamento é o `check.sh passo` com esses comandos, que
-     o executor roda uma vez e você confere (Etapa 5, item 4). **Nenhum passo pede suíte
-     inteira**, nem padrão, nem de integração, nem de tela: ela é do portão (Etapa 6). Todo CA que
-     não é `(manual: …)` aparece em algum passo, e
-     projeto sem suíte naquela camada leva a conferência mecânica (`behavior.md`, regra 3).
+     o executor roda uma vez e você confere (Etapa 5, item 4). O fechamento leva também os testes
+     **que já existem** do pacote ou módulo que o passo mexe e rodam em poucos minutos, inclusive
+     os de integração que não instalam, compilam nem sobem programa real: é ali que aparece o
+     teste antigo que a mudança desatualizou, e no portão a mesma falha custa a integração
+     inteira. **Nenhum passo pede suíte inteira**, nem padrão, nem de integração, nem de tela: ela
+     é do portão (Etapa 6). Todo CA que não é `(manual: …)` aparece em algum passo, e projeto sem
+     suíte naquela camada leva a conferência mecânica (`behavior.md`, regra 3).
    - **O teste de tela nasce no passo que faz a tela**, no "Pronto quando" dele, nunca num passo
      separado no fim. Imagem de referência que o passo muda vem dita nele, com os specs regravados.
    - **Portão.** Projeto com testes e sem `.claude/spec-check.json` → o passo 1 o gera, como manda
@@ -277,9 +280,16 @@ Na ordem, um de cada vez.
 
    | Resultado | O que fazer |
    |---|---|
-   | `concluído`, e o seu comando verde sem pulo | `git add` do que o passo tocou (compare com a foto), marque `[x]` no "Pronto quando". Log: `[passo 2] concluído · staged` |
+   | `concluído`, o seu comando verde sem pulo e **cada item com a sua evidência** (abaixo) | `git add` do que o passo tocou (compare com a foto), marque `[x]` no "Pronto quando". Log: `[passo 2] concluído · staged` |
    | `concluído`, mas o seu comando falhou ou pulou | chame o executor de novo com a saída, em modo correção. Conta como tentativa do passo |
+   | `concluído`, mas falta evidência de um item | chame o executor de novo com o item que falta. Conta como tentativa do passo |
    | `parada` | **decida** (regra 3) e chame o executor de novo com a resposta. Só os quatro motivos da lista chegam ao usuário |
+
+   **Item a item, não pelo resumo.** Antes de marcar um `[x]`, ache a evidência literal daquele
+   item: o teste que passou, o trecho da spec, o que o executor viu na tela. Item que pede uma
+   matriz (telas × temas, tamanhos, perfis) precisa de **toda** combinação: "conferi a tela" não
+   cobre o tema escuro que o item pede. Falta vista aqui custa minutos; vista pela revisão, custa
+   uma tentativa dela e o portão de novo.
 
    **3 tentativas no mesmo passo** sem prova, já com causa-raiz → parada do tipo **d**: nada
    dele vai para stage; guarde o diagnóstico e pare.
@@ -299,7 +309,8 @@ Com todos os passos do plano `[x]`:
    | Saída | O que fazer |
    |---|---|
    | `0` | siga |
-   | `1` | **não chame o revisor:** um executor em modo correção, com a saída (etapa `mapa` vermelha é teste do diff fora do mapa: a correção é a linha no `spec-check.json`), `git add` do que ele tocou e o portão de novo. Não conta como tentativa da revisão; 3 no mesmo ponto → parada do tipo **d** |
+   | `1`, por ambiente (abaixo) | resolva o ambiente e rode o portão de novo, sem executor |
+   | `1`, por defeito | **não chame o revisor:** um executor em modo correção, com a saída (etapa `mapa` vermelha é teste do diff fora do mapa: a correção é a linha no `spec-check.json`), `git add` do que ele tocou e o portão de novo. Não conta como tentativa da revisão; 3 no mesmo ponto → parada do tipo **d** |
    | `2` | precondição (abaixo) |
 
    Log: `[portão] verde · suíte ok · tela por impacto: 2 specs`
@@ -332,6 +343,16 @@ Com todos os passos do plano `[x]`:
    não bastou (compare os bloqueantes das duas tentativas), as saídas concretas com o custo de
    cada uma, a sua recomendação e o comando pronto.
 
+**Antes de repetir o portão**, veja se ele vai repetir só o que falta. A saída trouxe integração ou
+tela que falhou ou pulou, e o `spec-check.json` não tem o `*_falhas` daquele tipo → escreva-o agora,
+como manda a skill [`spec-check`](../spec-check/SKILL.md) (é config do portão, não código): o portão
+o aplica ao log da rodada que acabou, e a seguinte não refaz o que já passou. Pulo que só uma pessoa
+resolve → `pulos_manuais`, no mesmo arquivo.
+
+**Falha de ambiente.** O log mostra que o teste caiu por algo de fora do código (o emulador que não
+abriu a tempo, a porta ocupada, a rede) → trate como precondição: resolva a causa e rode de novo. O
+mesmo teste caiu outra vez → não é ambiente, é defeito do teste ou do código: vai para o executor.
+
 **Precondição.** O portão não rodou, ou pulou por falta de pacote, serviço, porta ou variável →
 monte-a (regra 1) e rode o portão de novo; isso não conta como tentativa. Esgotou o que você
 pode fazer e ainda falta prova → é parada da lista, com o teste, o motivo e as opções concretas.
@@ -340,7 +361,9 @@ pode fazer e ainda falta prova → é parada da lista, com o teste, o motivo e a
 
 1. **Conferir manualmente.** CAs marcados `(manual: …)` e tela que o `CLAUDE.md` não dá como o
    agente conferir: recolha com o roteiro para o relatório, não rode. Com a seção Teste visual
-   no `CLAUDE.md`, conferir é do executor e **não vira tarefa do usuário**.
+   no `CLAUDE.md`, conferir é do executor e **não vira tarefa do usuário**. Os `pulos_manuais` do
+   `ultimo.json` vão para **Sem prova**; viram também **Conferir**, com o roteiro, só os que
+   provam algo que esta mudança tocou.
 2. **Apague o plano** executado por inteiro (rule `docs.md`; por isso não pede confirmação).
    Plano não entra no git, então em geral é só apagar o arquivo; o que um commit antigo deixou
    no git sai com `git rm -q --`, e essa remoção fica em stage para o mesmo commit. Antes,

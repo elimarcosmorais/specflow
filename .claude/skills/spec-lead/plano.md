@@ -75,7 +75,7 @@ desfaz cada uma, ou "irreversível: <plano>").>
 - **Pronto quando:**
   - [ ] <teste: entrada → resultado concreto> (CA-1) · `<comando que roda só este teste>`
   - [ ] `docs/specs/<assunto>.md` descreve <o comportamento novo>
-  - [ ] fechamento, uma vez no fim do passo: `sh .claude/skills/spec-check/check.sh passo '<comando>' …`, com os comandos acima, saída 0
+  - [ ] fechamento, uma vez no fim do passo: `sh .claude/skills/spec-check/check.sh passo '<comando>' …`, com os comandos acima e `<comando dos testes rápidos que já existem do pacote mexido>`, saída 0
 
 ### Passo 2 — <nome>
 
@@ -90,7 +90,10 @@ desfaz cada uma, ou "irreversível: <plano>").>
 (chamador, teste, config) o executor toca e diz. "Pronto quando" só tem o que um agente prova —
 teste com resultado concreto, comando, trecho da spec; nunca "funciona". Cada item de teste leva
 o comando que roda SÓ ele: é com ele que o executor itera. O item de fechamento é o check.sh
-passo com esses comandos, uma vez no fim do passo. Nenhum passo pede suíte inteira (padrão, de
+passo com esses comandos, uma vez no fim do passo, mais os testes que já existem do pacote mexido e
+rodam em poucos minutos (os que instalam, compilam ou sobem programa real ficam para o portão).
+Item de tela diz cada combinação a conferir (tela × tema × tamanho).
+Nenhum passo pede suíte inteira (padrão, de
 integração ou de tela): ela é do portão, na revisão final. O teste de tela nasce no passo que faz
 a tela, nunca num passo separado no fim. Todo CA que não é
 "(manual: …)" aparece em algum "Pronto quando", e toda spec afetada é atualizada pelo passo que

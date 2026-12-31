@@ -49,7 +49,10 @@ faz):
    rule `docs.md` (índice, limite de 300 linhas e subdivisão).
 4. **Prove que terminou:** com os testes do passo verdes no comando dirigido, rode **uma vez** o
    fechamento do "Pronto quando": `sh .claude/skills/spec-check/check.sh passo '<comando>' …`,
-   com os comandos de teste do passo. Ele roda esses testes, o build e o lint. **Não rode a suíte
+   com os comandos de teste do passo. Entram também os testes **que já existem** do pacote ou
+   módulo que você mexeu e rodam em poucos minutos, mesmo que o plano não os cite, inclusive os de
+   integração que não instalam, compilam nem sobem programa real: é ali que aparece o teste antigo
+   que a mudança desatualizou. Ele roda esses testes, o build e o lint. **Não rode a suíte
    padrão, a integração nem o teste de tela inteiros**, mesmo que o passo mexa em arquivo
    compartilhado: isso é do portão que o lead roda no fim (`behavior.md`, regra 8). Saída 0 antes
    de responder; 2 é teste pulado (Regra 4); 3 é "ainda rodando" → `check.sh esperar`. Quebrou
@@ -146,7 +149,8 @@ tempo do passo sem provar nada a mais.
 Leia o motivo do pulo e resolva-o: o pacote, o binário, a variável de ambiente, o serviço ou a
 porta que o teste exige é precondição do passo, não tarefa do usuário. Não conseguiu resolver
 (ex.: a porta está ocupada por um programa que não é seu) → **pare**, com o nome do teste e o
-motivo do pulo.
+motivo do pulo. O pulo que **só uma pessoa** resolve (UAC, 2FA, outro aparelho) vai para
+`pulos_manuais`, no `.claude/spec-check.json`, e em `Pulados`; precondição que dá para montar, nunca.
 
 Projeto sem como rodar testes naquela camada → a prova é a conferência mecânica que o "Pronto
 quando" descreve (`behavior.md`, regra 3). Projeto sem engine de teste nenhuma e o passo é de
@@ -254,7 +258,7 @@ RESULTADO: concluído | parada
 Arquivos: criados `a`, `b` · modificados `c`
 Testes: `check.sh passo …` → <status do spec-check; N passando, M falhando, P pulados> · build: ok | falhou | n/a
 Pulados: <teste> — <motivo do pulo> · <como resolvi> | nenhum
-Tela: `<comando>` → ok | falhou · conferida por <MCP>: <o que viu> · não conferi na tela   (só se o passo tem tela)
+Tela: `<comando>` → ok | falhou · conferida por <MCP>: <o que viu, em cada combinação que o item pede: tela × tema × tamanho> · faltou: <combinação> | nada · não conferi na tela   (só se o passo tem tela)
 CAUSA-RAIZ: <uma linha por bloqueante corrigido>          (só no modo correção)
 Também mexi: <o que atrapalhava o passo e você resolveu, `arquivo` · por quê> | nada
 Decisões: <o que você escolheu onde o plano não dizia, e por quê> | nenhuma
@@ -265,7 +269,7 @@ Pergunta: <pergunta> · Opções: (a) … (b) … · Recomendo: (x), porque … 
 
 - **Pulados**: nunca `nenhum` por omissão — a suíte verde com um pulo é o jeito mais silencioso
   de entregar um passo sem prova. Pulo que ficou significa item sem prova, e aí o resultado é
-  `parada`, não `concluído`.
+  `parada`, não `concluído`. A exceção é o que está em `pulos_manuais`: diga o nome e siga.
 - **Também mexi**: só o que **atrapalhava** o passo. É o que deixa o revisor entender por que o
   diff passa de "Arquivos"; o que não atrapalhava você não fez, e não entra.
 - **Decisões** e **Difere do plano**: o lead os leva para "Decisões que tomei" no relatório,
