@@ -4,6 +4,12 @@ Todas as mudanças relevantes deste projeto ficam neste arquivo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e o projeto usa
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [2.8.1] - 2026-12-31
+
+### Corrigido
+
+- **spec-upgrade:** regrava o `SKILL.md` em LF (ac356f3)
+
 ## [2.8.0] - 2026-12-31
 
 ### Adicionado
@@ -221,6 +227,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 - **claude-md:** distingue servidor de tela declarado de ativo (e5ac775)
 - **mcp:** usa o `.mcp.json` como fonte do MCP de tela no `CLAUDE.md` (36bf744)
 
+[2.8.1]: https://github.com/elimarcosmorais/specflow/compare/v2.8.0...v2.8.1
 [2.8.0]: https://github.com/elimarcosmorais/specflow/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/elimarcosmorais/specflow/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/elimarcosmorais/specflow/compare/v2.5.0...v2.6.0
