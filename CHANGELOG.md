@@ -4,6 +4,15 @@ Todas as mudanças relevantes deste projeto ficam neste arquivo.
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e o projeto usa
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [2.8.0] - 2026-12-31
+
+### Adicionado
+
+- **spec-upgrade:** corrige no spec-check.json o que o auditar aponta (e554e2c)
+- **spec-lead:** confere cada item do passo pela sua evidência (11b8614)
+- **spec-check:** declara o pulo manual e não refaz o que já passou (9e6d337)
+- **spec-check:** compara o spec-check.json do diff chave por chave (3584a40)
+
 ## [2.7.0] - 2026-11-23
 
 ### Adicionado
@@ -212,6 +221,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), e
 - **claude-md:** distingue servidor de tela declarado de ativo (e5ac775)
 - **mcp:** usa o `.mcp.json` como fonte do MCP de tela no `CLAUDE.md` (36bf744)
 
+[2.8.0]: https://github.com/elimarcosmorais/specflow/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/elimarcosmorais/specflow/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/elimarcosmorais/specflow/compare/v2.5.0...v2.6.0
 [2.5.0]: https://github.com/elimarcosmorais/specflow/compare/v2.4.0...v2.5.0
