@@ -1,6 +1,6 @@
 ---
 name: spec-upgrade
-description: Utilitário do framework (transversal). Atualiza as skills, os agents e as rules do SpecFlow num projeto que já o usa, a partir da versão mais nova do repositório público no GitHub (ou de uma tag, branch ou commit) - baixa o repositório numa pasta temporária, classifica cada arquivo de .claude/ pelo histórico do framework (novo, desatualizado, personalizado no projeto, removido do framework, do próprio projeto), copia direto o que é novo ou desatualizado, pergunta antes de sobrescrever arquivo personalizado e de apagar o que saiu do framework, põe no .claude/settings.json do projeto as regras que seguram o comando que abre o UAC só quando o repositório é de programa desktop Windows (e as tira dos outros, como site ou projeto que roda no Linux), e nunca toca no resto do que é do projeto (skills, agents e rules próprios, settings.local.json, CLAUDE.md, README, docs/). Não commita. Usar quando o usuário pedir para atualizar o SpecFlow, as skills, os agents ou as rules do framework no projeto, ou trazer a versão nova do framework. Não serve para atualizar as specs (docs/specs/), que o agente mantém sozinho, nem para rodar no próprio repositório do SpecFlow.
+description: Utilitário do framework (transversal). Atualiza as skills, os agents e as rules do SpecFlow num projeto que já o usa, a partir da versão mais nova do repositório público no GitHub (ou de uma tag, branch ou commit) - baixa o repositório numa pasta temporária, classifica cada arquivo de .claude/ pelo histórico do framework (novo, desatualizado, personalizado no projeto, removido do framework, do próprio projeto), copia direto o que é novo ou desatualizado, pergunta antes de sobrescrever arquivo personalizado e de apagar o que saiu do framework, põe no .claude/settings.json do projeto as regras que seguram o comando que abre o UAC só quando o repositório é de programa desktop Windows (e as tira dos outros, como site ou projeto que roda no Linux), corrige no .claude/spec-check.json o que o `auditar` da versão nova aponta, e nunca toca no resto do que é do projeto (skills, agents e rules próprios, settings.local.json, CLAUDE.md, README, docs/). Não commita. Usar quando o usuário pedir para atualizar o SpecFlow, as skills, os agents ou as rules do framework no projeto, ou trazer a versão nova do framework. Não serve para atualizar as specs (docs/specs/), que o agente mantém sozinho, nem para rodar no próprio repositório do SpecFlow.
 argument-hint: "[tag, branch ou commit do SpecFlow (opcional; padrão: a branch principal)]"
 disable-model-invocation: true
 ---
@@ -26,7 +26,8 @@ framework, e mostrar o que mudou. O commit fica com o usuário (`/spec-semantic-
 2. **Do projeto, nunca toque.** Skill, agent ou rule que nunca existiu no framework (`do-projeto`),
    `settings.local.json`, `CLAUDE.md`, `README.md` e `docs/` ficam como estão. O
    `.claude/settings.json` é do projeto: só as regras do UAC entram ou saem dele, conforme o
-   tipo do projeto (Etapa 5), e nada mais nele se sobrescreve nem sai.
+   tipo do projeto (Etapa 5), e nada mais nele se sobrescreve nem sai. O `.claude/spec-check.json`
+   também é dele: a versão nova só corrige o que o `auditar` aponta (Etapa 5, **Portão**).
 3. **Novo e desatualizado: aplique sem perguntar.** Desatualizado é idêntico a uma versão antiga
    do framework, então ninguém o editou e nada se perde. Rodar a skill é a autorização.
 4. **Personalizado e removido: pergunte antes** (regra 4 de `behavior.md`). Personalizado foi
@@ -97,9 +98,10 @@ Cada linha é `<situação> <caminho>`:
 | `do-projeto` | nunca foi do framework | nada (Regra 2) |
 
 Sem `.claude/` no projeto, tudo sai `novo`: é uma instalação, e segue igual. O
-`.claude/settings.json` não entra na lista (Regra 2). Tudo `igual` → faça só a parte
-**Permissões** da Etapa 5, rode `rm -rf /tmp/specflow-upgrade` e pare: diga que o projeto já
-está na versão nova e se alguma regra do UAC entrou ou saiu.
+`.claude/settings.json` não entra na lista (Regra 2). Tudo `igual` → faça só as partes
+**Permissões** e **Portão** da Etapa 5, rode `rm -rf /tmp/specflow-upgrade` e pare: diga que o
+projeto já está na versão nova, se alguma regra do UAC entrou ou saiu e o que mudou no
+`spec-check.json`.
 
 O próprio `spec-upgrade` entra na lista como qualquer outra skill. A versão nova dele vale a
 partir da próxima execução.
@@ -177,6 +179,24 @@ Confira: rode o `classificar.sh` de novo, antes de apagar o clone. Só podem sob
 
 Conferido, apague o clone: `rm -rf /tmp/specflow-upgrade`.
 
+**Portão.** Só com o `.claude/spec-check.json` no projeto. A versão nova do `spec-check` pode ter
+chave que o arquivo dele não conhece, e sem ela o portão repete horas de teste à toa. Rode
+`sh .claude/skills/spec-check/check.sh auditar`, já o do projeto, e corrija **só o que ele aponta**,
+sem perguntar (rule `docs.md`: é fato tirado do repo), como manda a skill
+[`spec-check`](../spec-check/SKILL.md):
+
+- **falta `*_falhas`** → escreva o comando e prove-o num log real da máquina
+  (`.git/spec-check/execucoes/*/integracao.log` ou `tela.log`), de uma rodada que falhou: a lista
+  tem de trazer o que falhou, o que pulou e o que não rodou. Sem log para provar, ou precisa mudar
+  script ou task do projeto → não escreva, e diga no relatório com o pedido pronto para a
+  `/spec-lead`;
+- **arquivo misto em `*_inteira`** → tire-o da lista. Separar as tasks num arquivo só delas é
+  mudança do projeto: não faça aqui;
+- **teste órfão, linha morta, comando que não existe** → corrija a linha do mapa.
+
+Teste que pula em toda rodada desses logs e só uma pessoa consegue exercer → `pulos_manuais`. Não
+rode teste nenhum aqui.
+
 ## Etapa 6 — Relatório
 
 Para cada skill nova, uma linha com o que ela faz (tirada do `description` dela). Depois,
@@ -189,6 +209,7 @@ Atualizados: <caminhos> | nenhum
 Personalizados: <caminho> → mesclado | substituído | mantido
 Apagados: <caminhos> | nenhum · Mantidos a pedido: <caminhos>
 Permissões: desktop Windows (<sinal>) | não é desktop Windows → <regras do UAC acrescentadas | tiradas> | já estavam certas
+Portão: spec-check.json <em dia | corrigido: <chaves>> · falta: <o quê> → `/spec-lead "<pedido pronto>"` | sem spec-check.json
 Do projeto, intocados: <caminhos> | nenhum
 Sem commit: confira com `git diff -- .claude` e rode /spec-semantic-commit
 ```
