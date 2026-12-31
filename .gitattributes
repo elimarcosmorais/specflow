@@ -1,0 +1,2 @@
+# Todo texto em LF, no git e na pasta de trabalho: a spec-upgrade compara os arquivos por hash.
+* text=auto eol=lf
