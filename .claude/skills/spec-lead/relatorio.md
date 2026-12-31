@@ -42,7 +42,8 @@ aberto" sem ação para o usuário não existe: risco aberto é a linha "Decidir
 
 <!-- LLM-ONLY: os números saem do ultimo.json do portão verde (check.sh mudanca). "0 pulados" é literal
 (behavior.md, regra 3). Pulo que você não conseguiu resolver entra em "Sem prova", com o nome do
-teste e o motivo, e nunca na linha de verde. -->
+teste e o motivo, e nunca na linha de verde. Os `pulos_manuais` do ultimo.json entram sempre em "Sem
+prova" (exige uma pessoa), e em "Conferir" só quando provam algo que a mudança tocou. -->
 
 ### Decisões que tomei
 
@@ -61,7 +62,7 @@ lista de paradas (behavior.md, regra 1). Cada item diz a ação e traz o comando
 ação para o usuário não entra aqui (informação vai para "O que foi entregue"). Nada aqui →
 escreva literalmente "Precisa de você: nada." -->
 
-- **Conferir:** <CA-N (manual: …)> → <roteiro em 1 linha>
+- **Conferir:** <CA-N (manual: …) | teste de `pulos_manuais` que a mudança tocou> → <roteiro em 1 linha>
 - **Decidir:** <o que muda no que o produto entrega> · Recomendo: <…> → `/spec-lead "<pedido pronto>"`
 - **Decidir (risco):** <quem explora, como, e o que ganha, `arquivo:linha`> · (a) <correção> — custa <o que o produto perde> (b) <…> · Recomendo: <x>, porque <…> → `/spec-lead "<pedido pronto>"`
 - **Fazer:** <exige UAC, 2FA, conta externa ou aparelho> → `<comando pronto>`

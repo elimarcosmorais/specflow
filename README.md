@@ -53,7 +53,8 @@ o que um sênior recusaria num PR; "melhoria" e "sugestão" não existem. A úni
 ao relatório sem ser pedida é **risco** — segredo, dado pessoal ou de pagamento exposto.
 
 E o plano só é apagado quando **acaba**: todo checkbox marcado, o portão de testes com suíte,
-build e lint inteiros verdes, sem um único teste pulado, e a revisão final aprovada. Faltou prova, o lead monta a
+build e lint inteiros verdes, sem teste pulado (fora o que só uma pessoa consegue exercer, que o
+relatório mostra como sem prova), e a revisão final aprovada. Faltou prova, o lead monta a
 precondição e roda de novo; quebrou, ele conserta. Plano com passo pendente fica, e `/spec-lead continuar` retoma.
 
 O que sobrevive à mudança é a documentação viva em `docs/`, que o agente mantém sozinho, junto
@@ -163,7 +164,7 @@ Na mudança planejada, ela coordena dois agents, cada um em sessão isolada com 
 Os testes não são rodados por nenhum agent: quem roda é o portão `spec-check`, um script que
 decide o alcance pelo `git diff`, não repete o que já passou no mesmo código e roda cada nível na
 medida: no passo, só os testes dele; antes da revisão, a suíte inteira e a integração e a tela do
-que mudou; na versão, tudo.
+que mudou; na versão, tudo. Depois de uma falha, repete só o que falhou e o que a correção mudou.
 
 Na revisão, só o que um sênior recusaria num PR volta para correção; o resto ele aceita calado.
 O que é decisão de produto, e só isso, chega a você.
@@ -184,6 +185,6 @@ O que é decisão de produto, e só isso, chega a você.
 | `/spec-playwright-mcp` | Configurar o Playwright MCP para o agente ver e operar páginas web |
 | `/spec-security-audit` | Levantamento de segurança profundo de um módulo: entende a proposta dele, pesquisa na internet os ataques e as vulnerabilidades atuais que se aplicam, confirma cada um no código e explica o ataque e a correção. Só aponta risco com ataque concreto, e não corrige nada: aprovada a proposta, escreve o plano que o `/spec-lead` executa |
 | `/spec-setup` | Preparar a máquina depois de um clone: levanta o que o projeto exige (programas e versões, dependências, `.env`, serviços, banco local), mostra o que falta e, com a sua aprovação, instala, configura e prova que o projeto roda |
-| `/spec-upgrade` | Trazer as skills, os agents e as rules da versão nova do SpecFlow, preservando o que o projeto editou ou criou |
+| `/spec-upgrade` | Trazer as skills, os agents e as rules da versão nova do SpecFlow, preservando o que o projeto editou ou criou, e corrigir no `.claude/spec-check.json` o que a versão nova do portão aponta |
 
 Argumentos de cada comando: [mapa de roteamento](.claude/skills/spec-guide/SKILL.md#5-mapa-de-roteamento).

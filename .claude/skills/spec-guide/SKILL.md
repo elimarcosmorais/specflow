@@ -205,7 +205,7 @@ depois para a mudança inteira:
   |---|---|---|
   | `passo` | executor; o lead confere, pelo cache | testes do passo, build, lint |
   | `mudanca` | lead, antes da revisão final | suíte, build e lint inteiros; integração e tela por impacto |
-  | `versao` | `/spec-release` | tudo inteiro; vermelho não lança |
+  | `versao` | `/spec-release` | tudo inteiro, menos a integração ou a tela que já passou inteira neste código há menos de 24 h; vermelho não lança |
 
   Teste fora do alcance não é pulado (`behavior.md`, regra 3). Vermelho no `mudanca` volta ao
   executor sem gastar a revisão. Quem confere o mapa é o próprio script: o `auditar` aponta
@@ -213,14 +213,17 @@ depois para a mudança inteira:
   com teste do diff fora do mapa; o `spec-check.json` no diff soma o mapa antigo ao novo, e só o
   comando do tipo mudado pede aquele tipo inteiro. Depois de uma falha, e na
   tentativa 2, o portão repete só o que falhou e o que o código mudou desde a rodada anterior: uma
-  falha entre milhares de testes de tela não refaz a tela inteira.
+  falha entre milhares de testes de tela não refaz a tela inteira. Quem diz o que falhou é o
+  `*_falhas`, que lê o log na hora de repetir: escrito depois da falha, ainda vale. Pulo que só uma
+  pessoa resolve fica em `pulos_manuais`: não derruba o portão, e o relatório o traz como sem prova.
+  Comentário mudado num YAML, TOML ou Makefile não pede integração nem tela inteiras.
 - **Revisão, uma só.** No fim, sobre o diff inteiro em stage e o portão verde: **não roda
   testes**; confere cada "Pronto quando", o escopo, as ADRs, a arquitetura e, com passo
   `Risco: alto`, a segurança. **Binária:** aprovado, ou bloqueantes que voltam ao executor.
   Não existe "melhoria". O resultado do portão é a prova do relatório.
 - **Git:** o passo conferido fica em stage, nunca commitado. A revisão final lê
   `git diff --staged` da rodada inteira.
-- **Fechamento:** portão verde (suíte, build e lint **inteiros**, **sem teste pulado**) e revisão
+- **Fechamento:** portão verde (suíte, build e lint **inteiros**, **sem teste pulado** fora do `pulos_manuais`) e revisão
   aprovada → o lead apaga o plano (que nunca entra no git). Não rodou ou verde
   com pulo → ele monta a precondição (pacote, variável, serviço, porta) e roda o portão de novo, porque
   teste pulado não é prova (`behavior.md`, regra 3). Plano com passo pendente **não é apagado**:

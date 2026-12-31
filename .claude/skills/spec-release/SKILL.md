@@ -262,14 +262,16 @@ tag, e uma falha do portão ou dos anexos acontece antes de existir commit ou ta
 Só com o `.claude/spec-check.json`; sem ele, siga para a 8.1. A revisão de cada mudança roda só a
 integração e a tela do que ela alcança. Aqui tudo roda **inteiro**, uma vez por versão, sobre o
 commit que vai virar a tag: é o que pega o que o mapa de impacto não vê (dependência em tempo de
-execução, dado, ambiente, imagem de referência de outra tela).
+execução, dado, ambiente, imagem de referência de outra tela). A integração ou a tela que já passou
+**inteira** neste mesmo código há menos de 24 h não se repete: sai como `cache` no resultado.
 
 1. `sh .claude/skills/spec-check/check.sh versao`, na raiz, com timeout de 600000 ms. Saída 3 →
    `SPEC_CHECK_ESPERA=0 sh .claude/skills/spec-check/check.sh esperar` em segundo plano, que só
    volta no fim (`behavior.md`, regra 8).
 2. **Pulou** (saída 2) por precondição (pacote, serviço, porta, variável) → monte-a e rode de novo
    (`behavior.md`, regra 3). O que continuar pulado vai para o relatório como `Sem prova`, com o
-   teste e o motivo.
+   teste e o motivo, e os `pulos_manuais` do `.git/spec-check/ultimo.json` também, mesmo com o
+   portão verde.
 3. **Falhou** → pare sem editar nada: a versão não é lançada. Mostre os testes que falharam e o
    fim da saída deles. Corrigir é um pedido de mudança (`/spec-lead "corrigir <teste>"`); com a
    correção commitada, a skill roda de novo do início.
@@ -345,8 +347,8 @@ Mostre **apenas**:
 Versão: v1.5.0 (minor) — antes v1.4.2 | primeira versão
 Arquivos: <manifestos>, <arquivos da versão>, CHANGELOG.md[, CLAUDE.md]
 Anexos: <anexos> → no release | só locais: <comando para anexá-los depois> | nenhum
-Portão: `check.sh versao` · suíte, integração e tela <ok | n/a> | projeto sem spec-check.json
-Sem prova: <teste> — <motivo do pulo> | nada
+Portão: `check.sh versao` · suíte, integração e tela <ok | já provada neste código há menos de 24 h | n/a> | projeto sem spec-check.json
+Sem prova: <teste> — <motivo do pulo | exige uma pessoa> | nada
 Commit: <saída de git log --oneline -1>
 Tag: v1.5.0 → origin | só local | push falhou: <erro>
 Release: <url> | não criado: <motivo>

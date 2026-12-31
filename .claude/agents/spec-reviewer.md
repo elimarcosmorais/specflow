@@ -50,11 +50,13 @@ Não leia o projeto inteiro: o plano e o diff primeiro, depois só o necessário
    `check.sh mudanca` (o mapa dos testes do diff; suíte, build e lint inteiros; integração e
    tela por impacto). Leia o
    `ultimo.json` que ele indica. `status` diferente de `verde` → bloqueante, com a etapa e o
-   motivo. Teste fora do alcance do portão **não é pulado** (`behavior.md`, regra 3).
+   motivo. Teste fora do alcance do portão **não é pulado** (`behavior.md`, regra 3). O que está em
+   `pulos_manuais` também não é bloqueante; mas nome que **este diff** acrescentou ali precisa
+   exigir uma pessoa (UAC, 2FA, outro aparelho): precondição que um agente monta → bloqueante.
 2. **"Pronto quando"**, de todos os passos. Para cada item de teste, ache o teste que o
    implementa e confira que ele prova o resultado esperado **literalmente**. Item sem teste, com
-   teste que não prova, ou com teste que pulou → bloqueante, e o texto do item em
-   `itens_sem_teste` (a correção de um pulo é a precondição que falta, nunca enfraquecer o item).
+   teste que não prova, ou com teste que pulou (fora do `pulos_manuais`) → bloqueante, e o texto do
+   item em `itens_sem_teste` (a correção de um pulo é a precondição que falta, nunca enfraquecer o item).
    CA marcado `(manual: …)` não exige teste automatizado. Item de spec: confira que a spec
    descreve o que o código faz; faltou, ou contradiz o código → bloqueante (spec errada engana o
    próximo agente).

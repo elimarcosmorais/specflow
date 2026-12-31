@@ -5,7 +5,7 @@
 # Uso:
 #   sh check.sh passo '<comando de teste>' ['<comando>' ...]   testes do passo, build e lint
 #   sh check.sh mudanca                                        suíte, build, lint; integração e tela por impacto
-#   sh check.sh versao                                         tudo inteiro, sem cache
+#   sh check.sh versao                                         tudo inteiro; integração e tela já provadas neste código há menos de 24 h não se repetem
 #   sh check.sh esperar                                        continua esperando a execução em andamento
 #                                                              (SPEC_CHECK_ESPERA=0: até o fim, em segundo plano)
 #   sh check.sh auditar                                        confere o spec-check.json com o repo
@@ -15,6 +15,9 @@ set -u
 
 ESPERA=${SPEC_CHECK_ESPERA:-540}
 CONFIG=.claude/spec-check.json
+# Na versao, integração e tela que passaram inteiras neste mesmo código há menos disto (em segundos)
+# não se repetem. O limite existe porque o ambiente muda sem mudar o código.
+VALIDADE=86400
 TAB=$(printf '\t')
 
 case $0 in
@@ -119,6 +122,12 @@ validar_config() {
       integracao_alvos | tela_alvos | integracao_inteira | tela_inteira) ;;
       integracao_falhas | tela_falhas) ;;
       integracao_testes | tela_testes) ;;
+      pulos_manuais)
+        [ -n "$valor" ] || {
+          echo "spec-check: $CONFIG: pulos_manuais tem um nome vazio" >&2
+          exit 4
+        }
+        ;;
       integracao_impacto | tela_impacto)
         case $valor in
           *'{alvos}'*) ;;
@@ -152,7 +161,8 @@ validar_config() {
 arvore_atual() {
   idx="$base/index.$$"
   real=$(git rev-parse --git-path index)
-  [ -f "$real" ] && cp "$real" "$idx"
+  # -p: o git compara a data do índice com a do arquivo para achar a edição do mesmo segundo e tamanho.
+  [ -f "$real" ] && cp -p "$real" "$idx"
   if GIT_INDEX_FILE=$idx git add -A . 2>/dev/null; then
     h=$(GIT_INDEX_FILE=$idx git -c core.quotepath=off ls-files -s \
       | grep -Ev '	docs/|\.md$' \
@@ -167,6 +177,16 @@ registrar() {
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$@" >> "$dir/etapas"
 }
 
+# Os pulos do <arquivo> que não estão em pulos_manuais (os que exigem uma pessoa).
+pulos_novos() { # <arquivo de pulos>
+  cfg pulos_manuais > "$dir/manuais"
+  if [ -s "$dir/manuais" ]; then
+    grep -Fvw -f "$dir/manuais" "$1"
+  else
+    cat "$1"
+  fi
+}
+
 etapa() { # <nome> <comando> <alcance>
   nome=$1
   comando=$2
@@ -177,23 +197,35 @@ etapa() { # <nome> <comando> <alcance>
     registrar "$nome" cache 0 "$alcance" "" "$comando"
     return 0
   fi
+  if [ "$modo" = versao ] && [ -n "$arvore" ] && [ -s "$base/cache/$chave" ]; then
+    case $nome in
+      integracao | tela)
+        if [ $(($(date +%s) - $(cat "$base/cache/$chave"))) -lt "$VALIDADE" ]; then
+          registrar "$nome" cache 0 "$alcance: passou neste código há menos de 24 h" "" "$comando"
+          return 0
+        fi
+        ;;
+    esac
+  fi
   inicio=$(date +%s)
   sh -c "$comando" > "$log" 2>&1 < /dev/null
   rc=$?
   dur=$(($(date +%s) - inicio))
   grep -En '(^|[^0-9])[1-9][0-9]* ([Ss]kipped|[Pp]ending|[Tt]odo)([^a-z]|$)|--- SKIP|[Ss]kipped:[[:space:]]*[1-9]|(^|[^A-Za-z])SKIPPED([^A-Za-z]|$)' "$log" > "$dir/$nome.pulos"
+  # O pulo manual fica no resultado, mas não derruba a etapa.
+  pulos_novos "$dir/$nome.pulos" > "$dir/$nome.pulos-novos"
   if [ "$rc" -ne 0 ]; then
     geral=vermelho
     registrar "$nome" falhou "$dur" "$alcance" "$log" "$comando"
     return 1
   fi
-  if [ -s "$dir/$nome.pulos" ]; then
+  if [ -s "$dir/$nome.pulos-novos" ]; then
     [ "$geral" = vermelho ] || geral=pulou
     registrar "$nome" pulou "$dur" "$alcance" "$log" "$comando"
     return 1
   fi
-  if [ "$usa_cache" = 1 ] && [ -n "$arvore" ]; then
-    : > "$base/cache/$chave"
+  if [ -n "$arvore" ]; then
+    date +%s > "$base/cache/$chave"
   fi
   registrar "$nome" ok "$dur" "$alcance" "$log" "$comando"
   return 0
@@ -312,6 +344,15 @@ auditar() {
     done >> "$problemas"
     orfaos "$tipo" "$dir/repo" | sed "s/^/${tipo}: nenhuma linha do mapa alcança /" >> "$problemas"
   done
+  for tipo in integracao tela; do
+    cfg "${tipo}_inteira" | grep -E '(^|/)(Taskfile\.ya?ml|Makefile|package\.json)$' \
+      | sed "s/^/${tipo}_inteira: arquivo misto pede a rodada inteira por qualquer task: /" >> "$problemas"
+    [ -n "$(cfg "${tipo}_impacto")" ] && [ -z "$(cfg "${tipo}_falhas")" ] \
+      && echo "aviso: falta ${tipo}_falhas: a rodada que falhar se repete toda"
+  done
+  cfg pulos_manuais | while IFS= read -r p; do
+    git grep -qwF --untracked -e "$p" -- . ":!$CONFIG" || echo "pulos_manuais: '$p' não existe no repo"
+  done >> "$problemas"
   if [ -s "$problemas" ]; then
     echo "spec-check auditar: $(wc -l < "$problemas" | tr -d ' ') problema(s) em $CONFIG"
     sed 's/^/  - /' "$problemas"
@@ -359,6 +400,23 @@ alvos_de() { # <tipo> <arquivo com a lista> [ref]
   } | tr -d '\r' | sed '/^$/d' | LC_ALL=C sort -u
 }
 
+# Mudança só de comentário (linha que começa com #) ou de linha em branco, nos formatos em que isso
+# nunca muda o que o arquivo faz: não pede a rodada inteira. Comentário no fim da linha conta como
+# mudança.
+sem_comentario() {
+  tr -d '\r' | grep -Ev '^[[:space:]]*(#|$)'
+}
+
+so_comentario() { # <arquivo> <ref>
+  case ${1##*/} in
+    *.yml | *.yaml | *.toml | Makefile | *.mk) ;;
+    *) return 1 ;;
+  esac
+  [ -n "$arvore_obj" ] || return 1
+  git cat-file -e "$2:$1" 2> /dev/null && git cat-file -e "$arvore_obj:$1" 2> /dev/null || return 1
+  [ "$(git show "$2:$1" | sem_comentario)" = "$(git show "$arvore_obj:$1" | sem_comentario)" ]
+}
+
 # O primeiro arquivo da lista que pede o comando inteiro, ou nada. O spec-check.json na lista se
 # compara com o de <ref>, chave por chave: só o comando do próprio tipo mudado (o inteiro ou o por
 # impacto) pede a rodada inteira, como a config do runner. Mapa, *_alvos e *_inteira mudados somam
@@ -376,12 +434,25 @@ motivo_inteira() { # <tipo> <arquivo com a lista> <ref>
         return
       fi
     done
+    # Pulo que deixou de ser manual não tem prova nenhuma, e o estado o deu como resolvido.
+    k=$(cfg pulos_manuais "$ant" | while IFS= read -r p; do
+      cfg pulos_manuais | grep -qxF -e "$p" || { printf '%s\n' "$p"; break; }
+    done)
+    if [ -n "$k" ]; then
+      printf '%s: %s saiu de pulos_manuais\n' "$CONFIG" "$k"
+      return
+    fi
   fi
   {
     cfg "$1_inteira"
     [ -n "$ant" ] && cfg "$1_inteira" "$ant"
   } | LC_ALL=C sort -u | while IFS= read -r p; do
-    achou=$(grep -Em1 "^$(regex_de "$p")\$" "$2") && {
+    achou=$(grep -E "^$(regex_de "$p")\$" "$2" | while IFS= read -r f; do
+      so_comentario "$f" "$3" && continue
+      printf '%s\n' "$f"
+      break
+    done)
+    [ -n "$achou" ] && {
       printf '%s\n' "$achou"
       break
     }
@@ -389,13 +460,41 @@ motivo_inteira() { # <tipo> <arquivo com a lista> <ref>
 }
 
 # Estado da última rodada da mudança, por tipo, em $base/estado-<tipo>/: a árvore em que rodou, a
-# cobertura (o que rodou nela, ou INTEIRA) e as falhas (o que falhou, nada, ou INTEIRA quando não
-# se sabe). O que estava na cobertura e não falhou está provado naquela árvore; a rodada seguinte
-# só repete o que falhou e o que o código mudou desde então.
+# cobertura (o que rodou nela, ou INTEIRA) e as falhas (nada, ou tudo o que rodou na rodada que não
+# ficou verde, com o log dela e os pulos). O que falhou de verdade sai do log só na rodada seguinte
+# (falhas_do_estado). O que estava na cobertura e não falhou está provado naquela árvore; a rodada
+# seguinte só repete o que falhou e o que o código mudou desde então.
 estado_valido() { # <tipo>
   e="$base/estado-$1"
   [ -n "$arvore_obj" ] && [ -s "$e/arvore" ] && [ -f "$e/cobertura" ] && [ -f "$e/falhas" ] \
     && git cat-file -e "$(cat "$e/arvore")^{tree}" 2>/dev/null
+}
+
+# O que repetir da rodada que não ficou verde: o que o *_falhas lê do log dela, ou tudo o que rodou.
+# Com pulo, o comando só vale se também o escreve: sem as linhas do pulo, a lista tem de mudar.
+falhas_do_estado() { # <tipo>
+  e="$base/estado-$1"
+  c=$(cfg "$1_falhas")
+  if [ -f "$e/pulos" ]; then
+    pulos_novos "$e/pulos" > "$dir/pulos-$1"
+    # Só tinha pulado, e o pulo foi declarado manual depois da rodada: não falta repetir nada.
+    [ "$(cat "$e/resultado")" = "pulou teste" ] && [ ! -s "$dir/pulos-$1" ] && return
+  fi
+  if [ -n "$c" ] && [ -s "$e/log" ] && [ -f "$(cat "$e/log")" ]; then
+    l=$(cat "$e/log")
+    sh -c "$c" < "$l" 2> /dev/null | tr -d '\r' | sed '/^$/d' | LC_ALL=C sort -u > "$dir/lidas-$1"
+    if [ -s "$dir/lidas-$1" ] && [ -s "$dir/pulos-$1" ]; then
+      cut -d: -f1 "$dir/pulos-$1" | sed 's/$/d/' > "$dir/sem-pulos-$1.sed"
+      sed -f "$dir/sem-pulos-$1.sed" "$l" | sh -c "$c" 2> /dev/null | tr -d '\r' | sed '/^$/d' \
+        | LC_ALL=C sort -u > "$dir/lidas-sem-pulos-$1"
+      cmp -s "$dir/lidas-$1" "$dir/lidas-sem-pulos-$1" && : > "$dir/lidas-$1"
+    fi
+    if [ -s "$dir/lidas-$1" ]; then
+      cat "$dir/lidas-$1"
+      return
+    fi
+  fi
+  cat "$e/falhas"
 }
 
 resolver() { # <tipo> → define cmd_final, alcance e usou_estado; os alvos ficam em $dir/alvos-<tipo>
@@ -429,9 +528,15 @@ resolver() { # <tipo> → define cmd_final, alcance e usou_estado; os alvos fica
   if estado_valido "$1"; then
     usou_estado=1
     sufixo=" (o resto passou na rodada anterior)"
-    if grep -qx INTEIRA "$e/falhas"; then
+    falhas_do_estado "$1" > "$dir/falhas-$1"
+    if grep -qx INTEIRA "$dir/falhas-$1"; then
       cmd_final=$inteiro
-      alcance="inteira: falhou na rodada anterior"
+      alcance="inteira: a rodada anterior $(cat "$e/resultado" 2> /dev/null || echo falhou)"
+      if [ -z "$(cfg "$1_falhas")" ]; then
+        alcance="$alcance e falta $1_falhas"
+      else
+        alcance="$alcance e $1_falhas não disse o quê"
+      fi
       return
     fi
     git -c core.quotepath=off diff --name-only --no-renames "$(cat "$e/arvore")" "$arvore_obj" \
@@ -454,7 +559,7 @@ resolver() { # <tipo> → define cmd_final, alcance e usou_estado; os alvos fica
       mv "$dir/alvos-$1.resto" "$dir/alvos-$1"
     fi
     {
-      cat "$dir/alvos-$1" "$e/falhas"
+      cat "$dir/alvos-$1" "$dir/falhas-$1"
       alvos_de "$1" "$dir/delta-$1" "$(cat "$e/arvore")"
     } | LC_ALL=C sort -u > "$dir/alvos-$1.todos"
     mv "$dir/alvos-$1.todos" "$dir/alvos-$1"
@@ -496,17 +601,13 @@ guardar_estado() { # <tipo> <1 se passou>
   esac
   : > "$novo/falhas"
   if [ "$2" != 1 ]; then
-    # Só se aproveita o que passou quando se sabe o que falhou; senão repete o alcance todo.
-    c=$(cfg "$1_falhas")
-    if [ -n "$c" ] && [ -f "$dir/$1.log" ]; then
-      sh -c "$c" < "$dir/$1.log" 2> /dev/null | tr -d '\r' | sed '/^$/d' | LC_ALL=C sort -u > "$novo/falhas"
-    fi
-    if [ ! -s "$novo/falhas" ]; then
-      case $alcance in
-        inteira*) echo INTEIRA ;;
-        *) cat "$dir/alvos-$1" ;;
-      esac > "$novo/falhas"
-    fi
+    case $alcance in
+      inteira*) echo INTEIRA ;;
+      *) cat "$dir/alvos-$1" ;;
+    esac > "$novo/falhas"
+    printf '%s\n' "$dir/$1.log" > "$novo/log"
+    cp "$dir/$1.pulos-novos" "$novo/pulos"
+    awk -F'\t' -v t="$1" '$1 == t { print ($2 == "pulou" ? "pulou teste" : "falhou") }' "$dir/etapas" > "$novo/resultado"
   fi
   rm -rf "$e"
   mv "$novo" "$e"
@@ -548,7 +649,9 @@ fechar() {
       return "\"" r "\""
     }
     BEGIN {
-      printf "{\n  \"id\": %s,\n  \"modo\": %s,\n  \"status\": %s,\n  \"arvore\": %s,\n  \"etapas\": [", j(id), j(modo), j(geral), j(arvore)
+      while ((getline l < (dir "/config")) > 0)
+        if (index(l, "pulos_manuais\t") == 1) manuais = manuais (manuais == "" ? "" : ", ") j(substr(l, 15))
+      printf "{\n  \"id\": %s,\n  \"modo\": %s,\n  \"status\": %s,\n  \"arvore\": %s,\n  \"pulos_manuais\": [%s],\n  \"etapas\": [", j(id), j(modo), j(geral), j(arvore), manuais
     }
     {
       arq = dir "/" $1 ".pulos"
@@ -568,12 +671,16 @@ fechar() {
         echo
         if [ "$resultado" = pulou ]; then
           echo "--- $nome pulou testes ($log):"
-          head -n 40 "$dir/$nome.pulos"
+          head -n 40 "$dir/$nome.pulos-novos"
         else
           echo "--- $nome falhou, fim da saída ($log):"
           tail -n 40 "$log"
         fi
       done
+    if [ -n "$(cfg pulos_manuais)" ]; then
+      echo
+      echo "Sem prova automática (exige uma pessoa): $(cfg pulos_manuais | tr '\n' ' ')"
+    fi
     echo
     echo "Resultado: $base/ultimo.json"
   } > "$dir/resumo"

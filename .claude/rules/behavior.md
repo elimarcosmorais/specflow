@@ -68,10 +68,15 @@ serviço, porta, dado de teste) é **sua para montar**, não tarefa do usuário 
 novo. Não conseguiu → conte o pulado junto com o não rodado, com o nome do teste e o motivo, e
 nunca o apresente como prova: o item que ele deveria provar continua **sem prova**.
 
+**Pulo que só uma pessoa resolve** (aceitar o UAC, digitar o 2FA, usar outro aparelho) se declara em
+`pulos_manuais`, no `.claude/spec-check.json`. Ele não derruba o portão nem faz repetir os outros
+testes, mas continua sem prova, e o relatório o diz. Precondição que você consegue montar nunca vai
+para lá.
+
 **Fora do alcance não é pulado.** A integração e o teste de tela rodam por impacto (`spec-check`,
 regra 8): só os testes que dependem do que mudou. O que não rodou não tinha nada a provar sobre a
-mudança, e a `/spec-release` roda tudo a cada versão. Pulado é o teste do alcance que rodou e não
-exerceu.
+mudança, e a `/spec-release` cobra tudo inteiro a cada versão. Pulado é o teste do alcance que
+rodou e não exerceu.
 
 **Projeto sem suíte não impede provar.** Onde não há o que rodar naquela camada, a prova é a
 conferência mecânica que o "Pronto quando" descreve: abrir o link e ver que resolve, conferir
